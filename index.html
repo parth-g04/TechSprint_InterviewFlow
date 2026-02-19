@@ -3,82 +3,331 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>InterviewFlow AI</title>
+    <title>InterviewFlow AI — Smart Interview Coach</title>
     <link rel="stylesheet" href="style.css">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 </head>
 <body>
-    <div id="setup-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 1000; display: flex; justify-content: center; align-items: center;">
-        <div class="card" style="width: 400px; text-align: center; border: 2px solid #3b82f6;">
-            <h2 style="color: white; font-size: 24px;">🎯 Configure Interview</h2>
-            
-            <div style="margin: 20px 0; text-align: left;">
-                <label style="color: #94a3b8; display: block; margin-bottom: 8px;">Target Role</label>
-                <input type="text" id="role-input" placeholder="e.g. Java Developer, HR Manager" value="Software Engineer" 
-                       style="width: 100%; padding: 10px; border-radius: 8px; border: none; background: #1e293b; color: white;">
+
+    <!-- ===== SETUP MODAL ===== -->
+    <div id="setup-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-icon">🎯</div>
+                <h2 class="modal-title">Configure Your Interview</h2>
+                <p class="modal-subtitle">Set up your personalized AI interview session</p>
             </div>
 
-            <div style="margin: 20px 0; text-align: left;">
-                <label style="color: #94a3b8; display: block; margin-bottom: 8px;">Paste Resume Summary (Optional)</label>
-                <textarea id="resume-input" rows="4" placeholder="I am a 3rd sem CS student good at DSA..." 
-                          style="width: 100%; padding: 10px; border-radius: 8px; border: none; background: #1e293b; color: white; font-family: sans-serif;"></textarea>
+            <div class="form-group">
+                <label class="form-label">🏢 Target Role</label>
+                <input type="text" id="role-input" class="form-input" placeholder="e.g. Java Developer, Product Manager" value="Software Engineer">
             </div>
 
-            <button id="save-btn" style="background: #2563eb; margin-top: 10px;">🚀 Launch Interview</button>
+            <div class="form-group">
+                <label class="form-label">📊 Experience Level</label>
+                <div class="level-selector">
+                    <button class="level-btn active" data-level="Entry Level">🌱 Entry</button>
+                    <button class="level-btn" data-level="Mid Level">💼 Mid</button>
+                    <button class="level-btn" data-level="Senior Level">🚀 Senior</button>
+                    <button class="level-btn" data-level="Lead/Manager">👑 Lead</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">📄 Resume Summary <span class="optional">(Optional)</span></label>
+                <textarea id="resume-input" class="form-textarea" rows="4" placeholder="Brief summary of your skills, projects and experience..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">🎙️ Interview Type</label>
+                <div class="type-selector">
+                    <label class="type-option">
+                        <input type="radio" name="interview-type" value="technical" checked>
+                        <span class="type-card">💻<br>Technical</span>
+                    </label>
+                    <label class="type-option">
+                        <input type="radio" name="interview-type" value="behavioral">
+                        <span class="type-card">🧠<br>Behavioral</span>
+                    </label>
+                    <label class="type-option">
+                        <input type="radio" name="interview-type" value="mixed">
+                        <span class="type-card">⚡<br>Mixed</span>
+                    </label>
+                </div>
+            </div>
+
+            <button id="save-btn" class="launch-btn">
+                <span>🚀 Launch Interview</span>
+                <div class="btn-glow"></div>
+            </button>
+
+            <p class="modal-note">🔒 Your data never leaves your browser</p>
         </div>
     </div>
 
-    <h1 class="header-title">🚀 InterviewFlow <span class="badge">AI Powered</span></h1>
-
-    <div class="dashboard">
-        <div class="video-container">
-            <video class="input_video" autoplay playsinline></video>
-            <canvas class="output_canvas" width="640" height="480"></canvas>
+    <!-- ===== HEADER ===== -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <span class="logo-text">InterviewFlow</span>
+                <span class="badge-ai">AI</span>
+            </div>
         </div>
+        <div class="header-center">
+            <div class="session-info" id="session-info" style="display:none;">
+                <span class="session-role" id="session-role-display">Software Engineer</span>
+                <span class="session-dot">•</span>
+                <span class="session-timer" id="session-timer">00:00</span>
+                <span class="session-dot">•</span>
+                <span class="session-q" id="session-q-display">Q 0/10</span>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="status-indicator" id="status-indicator">
+                <span class="status-dot idle"></span>
+                <span class="status-label" id="status-label">Ready</span>
+            </div>
+        </div>
+    </header>
 
-        <div class="sidebar">
-            <div class="card status-card">
-                <h2>📡 Status Monitor</h2>
-                <div class="metric">
-                    <span>Eye Contact Score:</span>
-                    <span id="eye-contact-score" class="score-value">100%</span>
-                </div>
-                <div class="card">
-                    <h2>🧠 Nervousness EKG</h2>
-                    <canvas id="nervousChart" height="120"></canvas>
+    <!-- ===== MAIN LAYOUT ===== -->
+    <main class="main-layout">
+
+        <!-- VIDEO COLUMN -->
+        <section class="video-section">
+            <div class="video-wrapper" id="video-wrapper">
+                <video class="input_video" autoplay playsinline></video>
+                <canvas class="output_canvas" width="640" height="480"></canvas>
+
+                <!-- Overlay badges on video -->
+                <div class="video-overlay-top">
+                    <div class="overlay-badge eye-badge" id="eye-badge">
+                        👁️ <span id="eye-pct">100%</span>
+                    </div>
+                    <div class="overlay-badge mood-badge" id="mood-badge">
+                        😐 <span id="mood-label">Calm</span>
+                    </div>
                 </div>
 
-                <div class="metric">
-                    <span>Head Position:</span>
-                    <span id="head-shake" class="status-value">Waiting...</span>
+                <div class="video-overlay-bottom">
+                    <div class="scan-bar" id="scan-bar"></div>
+                    <div class="face-label" id="face-label">🔍 Scanning...</div>
                 </div>
             </div>
 
+            <!-- Live Question Display -->
+            <div class="current-question-box" id="current-question-box">
+                <div class="cq-label">🤖 Current Question</div>
+                <div class="cq-text" id="cq-text">Press <b>Start Interview</b> to begin your session...</div>
+            </div>
+
+            <!-- Score Bar Row -->
+            <div class="score-bars-row">
+                <div class="score-bar-item">
+                    <div class="sbi-label">Content</div>
+                    <div class="sbi-track"><div class="sbi-fill content-fill" id="bar-content" style="width:0%"></div></div>
+                    <div class="sbi-val" id="val-content">—</div>
+                </div>
+                <div class="score-bar-item">
+                    <div class="sbi-label">Fluency</div>
+                    <div class="sbi-track"><div class="sbi-fill fluency-fill" id="bar-fluency" style="width:0%"></div></div>
+                    <div class="sbi-val" id="val-fluency">—</div>
+                </div>
+                <div class="score-bar-item">
+                    <div class="sbi-label">Confidence</div>
+                    <div class="sbi-track"><div class="sbi-fill conf-fill" id="bar-conf" style="width:0%"></div></div>
+                    <div class="sbi-val" id="val-conf">—</div>
+                </div>
+                <div class="score-bar-item">
+                    <div class="sbi-label">Eye Contact</div>
+                    <div class="sbi-track"><div class="sbi-fill eye-fill" id="bar-eye" style="width:0%"></div></div>
+                    <div class="sbi-val" id="val-eye">—</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SIDEBAR COLUMN -->
+        <aside class="sidebar">
+
+            <!-- HIREABILITY RING -->
+            <div class="card hireability-card">
+                <div class="hireability-ring-wrapper">
+                    <svg class="ring-svg" viewBox="0 0 120 120">
+                        <circle class="ring-bg" cx="60" cy="60" r="50"/>
+                        <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="50"
+                            stroke-dasharray="314"
+                            stroke-dashoffset="314"/>
+                    </svg>
+                    <div class="ring-center">
+                        <div class="ring-value" id="hire-score">0%</div>
+                        <div class="ring-label">Hireability</div>
+                    </div>
+                </div>
+                <div class="hire-breakdown">
+                    <div class="hbd-item"><span>Content</span><span id="hbd-content">—</span></div>
+                    <div class="hbd-item"><span>Confidence</span><span id="hbd-conf">—</span></div>
+                    <div class="hbd-item"><span>Fluency</span><span id="hbd-fluency">—</span></div>
+                </div>
+            </div>
+
+            <!-- NERVOUSNESS EKG -->
+            <div class="card ekg-card">
+                <div class="card-header-row">
+                    <h2>⚡ Stress EKG</h2>
+                    <div class="nervous-badge" id="nervous-badge">Low</div>
+                </div>
+                <canvas id="nervousChart" height="90"></canvas>
+            </div>
+
+            <!-- STATUS METRICS -->
+            <div class="card metrics-card">
+                <h2>📡 Live Metrics</h2>
+                <div class="metric-grid">
+                    <div class="metric-tile">
+                        <div class="metric-icon">👁️</div>
+                        <div class="metric-val" id="eye-contact-score">100%</div>
+                        <div class="metric-lbl">Eye Contact</div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon">🧭</div>
+                        <div class="metric-val" id="head-shake">—</div>
+                        <div class="metric-lbl">Head Pos.</div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon">🗣️</div>
+                        <div class="metric-val" id="filler-count">0</div>
+                        <div class="metric-lbl">Fillers</div>
+                    </div>
+                    <div class="metric-tile">
+                        <div class="metric-icon">✅</div>
+                        <div class="metric-val" id="q-count">0</div>
+                        <div class="metric-lbl">Answered</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LIVE TRANSCRIPT -->
             <div class="card transcript-card">
-                <h2>🎤 Live Transcript</h2>
-                <div id="transcript-box" style="height: 100px; overflow-y: auto; color: #ccc; font-style: italic; font-size: 14px;">
-                    (Waiting for you to speak...)
+                <div class="card-header-row">
+                    <h2>🎤 Transcript</h2>
+                    <button class="clear-btn" id="clear-transcript-btn">Clear</button>
+                </div>
+                <div id="transcript-box" class="transcript-body">
+                    <span class="transcript-placeholder">Waiting for you to speak...</span>
                 </div>
             </div>
 
+            <!-- CONTROLS -->
             <div class="card control-card">
-                <h2>🎮 Controls</h2>
-                <button id="start-btn" class="btn-start">Start Interview</button>
-                <button id="stop-btn" class="btn-stop">Stop</button>
+                <div class="control-row">
+                    <button id="start-btn" class="btn-start">
+                        <span>▶</span> Start
+                    </button>
+                    <button id="stop-btn" class="btn-stop" disabled>
+                        <span>⏹</span> End
+                    </button>
+                </div>
+                <button id="skip-btn" class="btn-skip" disabled>⏭ Skip Question</button>
             </div>
-            
+
+            <!-- LOGS -->
             <div class="card logs-card">
-                <h2>📝 Logs</h2>
-                <div id="logs">System initialized...</div>
+                <div class="card-header-row">
+                    <h2>📋 System Log</h2>
+                    <span class="log-count" id="log-count">0</span>
+                </div>
+                <div id="logs" class="log-body">System initialized...</div>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- ===== REPORT SCREEN (hidden initially) ===== -->
+    <div id="report-screen" class="report-screen hidden">
+        <div class="report-container">
+            <div class="report-header">
+                <div class="report-logo">⚡ InterviewFlow AI</div>
+                <h1 class="report-title">Session Report</h1>
+                <p class="report-subtitle" id="report-subtitle">Software Engineer · Technical Interview</p>
+            </div>
+
+            <!-- Big Score -->
+            <div class="report-hero">
+                <div class="report-ring-wrapper">
+                    <svg class="ring-svg" viewBox="0 0 160 160">
+                        <circle class="ring-bg" cx="80" cy="80" r="68"/>
+                        <circle class="ring-fill-report" id="report-ring" cx="80" cy="80" r="68"
+                            stroke-dasharray="427"
+                            stroke-dashoffset="427"/>
+                    </svg>
+                    <div class="report-ring-center">
+                        <div class="report-ring-val" id="report-hire-score">0%</div>
+                        <div class="report-ring-lbl">Hireability</div>
+                    </div>
+                </div>
+                <div class="report-verdict" id="report-verdict">
+                    <div class="verdict-icon" id="verdict-icon">🤔</div>
+                    <div class="verdict-text" id="verdict-text">Analyzing...</div>
+                    <div class="verdict-detail" id="verdict-detail"></div>
+                </div>
+            </div>
+
+            <!-- Score Cards -->
+            <div class="report-score-grid">
+                <div class="rsg-card content-card">
+                    <div class="rsg-icon">💡</div>
+                    <div class="rsg-val" id="r-content">—</div>
+                    <div class="rsg-lbl">Content Quality</div>
+                    <div class="rsg-bar"><div class="rsg-fill" id="rf-content"></div></div>
+                </div>
+                <div class="rsg-card fluency-card">
+                    <div class="rsg-icon">🎙️</div>
+                    <div class="rsg-val" id="r-fluency">—</div>
+                    <div class="rsg-lbl">Speech Fluency</div>
+                    <div class="rsg-bar"><div class="rsg-fill" id="rf-fluency"></div></div>
+                </div>
+                <div class="rsg-card conf-card">
+                    <div class="rsg-icon">💪</div>
+                    <div class="rsg-val" id="r-conf">—</div>
+                    <div class="rsg-lbl">Confidence</div>
+                    <div class="rsg-bar"><div class="rsg-fill" id="rf-conf"></div></div>
+                </div>
+                <div class="rsg-card eye-card">
+                    <div class="rsg-icon">👁️</div>
+                    <div class="rsg-val" id="r-eye">—</div>
+                    <div class="rsg-lbl">Eye Contact</div>
+                    <div class="rsg-bar"><div class="rsg-fill" id="rf-eye"></div></div>
+                </div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="report-stats-row">
+                <div class="stat-pill"><span>⏱️</span><span id="rs-duration">0m</span></div>
+                <div class="stat-pill"><span>❓</span><span id="rs-questions">0 Qs</span></div>
+                <div class="stat-pill"><span>🚨</span><span id="rs-fillers">0 Fillers</span></div>
+                <div class="stat-pill"><span>🚩</span><span id="rs-flags">0 Flags</span></div>
+            </div>
+
+            <!-- Transcript Review -->
+            <div class="report-section">
+                <h2 class="report-section-title">📝 Session Transcript</h2>
+                <div class="report-transcript" id="report-transcript"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="report-actions">
+                <button class="report-btn primary" onclick="location.reload()">🔄 New Interview</button>
+                <button class="report-btn secondary" id="copy-report-btn">📋 Copy Report</button>
             </div>
         </div>
     </div>
 
-    <script src="config.js"></script> 
     <script src="app.js"></script>
 </body>
 </html>
